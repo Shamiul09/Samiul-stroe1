@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>স্মার্ট ক্যাশ মেমো</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #f0fdfa;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --bg: #f1f5f9;
+      --page-w: 210mm;
+      --page-min-h: 297mm;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Hind Siliguri', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+    }
+    .topbar {
+      max-width: 1360px;
+      margin: 0 auto 16px;
+      background: #fff;
+      padding: 14px 18px;
+      border-radius: 12px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .topbar h1 { font-size: 1.35rem; color: var(--primary); }
+    .topbar p { font-size: 0.85rem; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .file-btn {
+      font-family: 'Hind Siliguri', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: var(--primary-light); color: var(--primary-dark); border-color: #99f6e4; }
+    .btn-outline, .file-btn { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; padding: 5px 9px; font-size: 0.82rem; }
+
+    .workspace {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 425px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .panel {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+    }
+    .box {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .box h3 {
+      font-size: 1rem;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 5px;
+    }
+    .fg { margin-bottom: 9px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .dmy-inline {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 7px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      flex-wrap: wrap;
+    }
+    .dmy-inline select {
+      border: none;
+      background: transparent;
+      font-family: 'Hind Siliguri', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      padding: 0 2px;
+      cursor: pointer;
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 3px; }
+    input[type="text"], input[type="number"], input[type="date"], input[type="search"], textarea {
+      width: 100%;
+      font-family: 'Hind Siliguri', sans-serif;
+      font-size: 0.92rem;
+      padding: 7px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+    }
+    .dots { display: flex; gap: 9px; margin-top: 4px; }
+    .dot {
+      width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+      border: 2px solid #fff; box-shadow: 0 0 0 1px #94a3b8;
+    }
+    .dot.active { box-shadow: 0 0 0 2.5px #0f172a; }
+
+    .item-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px;
+      margin-bottom: 9px;
+    }
+    .item-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 6px;
+    }
+
+    /* Signature Pad in Form */
+    .sig-pad-wrap {
+      border: 1.5px dashed #94a3b8;
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+      touch-action: none;
+    }
+    canvas#sigPad {
+      width: 100%;
+      height: 115px;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Page Preview (A4 or Letter) */
+    .preview-area {
+      background: #cbd5e1;
+      padding: 14px;
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 9px;
+    }
+    .page-sheet {
+      width: var(--page-w);
+      min-height: var(--page-min-h);
+      margin: 0 auto;
+      background: #fff;
+      padding: 14mm 15mm;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .page-sheet.letter-mode {
+      --page-w: 8.5in;
+      --page-min-h: 11in;
+      width: 8.5in;
+      min-height: 11in;
+    }
+    .memo-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+    .shop-wrap { display: flex; gap: 12px; align-items: center; }
+    .shop-logo { width: 62px; height: 62px; object-fit: contain; border-radius: 8px; border: 1px solid #e2e8f0; display: none; }
+    .shop-title { font-size: 1.55rem; font-weight: 700; color: var(--primary); line-height: 1.2; }
+    .shop-sub { font-size: 0.88rem; color: #475569; margin-top: 2px; }
+    .memo-tag {
+      background: var(--primary); color: #fff; font-weight: 700;
+      padding: 4px 14px; border-radius: 6px; display: inline-block; margin-bottom: 6px;
+    }
+    .cust-bar {
+      background: var(--primary-light);
+      border-left: 4px solid var(--primary);
+      padding: 9px 12px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.92rem;
+    }
+    table.items-tbl { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    table.items-tbl th {
+      background: var(--primary); color: #fff; padding: 8px 10px; text-align: left; font-size: 0.9rem;
+    }
+    table.items-tbl td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+    table.items-tbl tr:nth-child(even) td { background: #f8fafc; }
+    .c { text-align: center !important; }
+    .r { text-align: right !important; }
+
+    .sum-grid { display: grid; grid-template-columns: 1fr 280px; gap: 18px; align-items: start; }
+    .words-box {
+      background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+      padding: 10px 12px; font-size: 0.9rem;
+    }
+    .tot-tbl { width: 100%; border-collapse: collapse; }
+    .tot-tbl td { padding: 5px 8px; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9; }
+    .tot-tbl tr.grand td {
+      font-weight: 700; font-size: 1.02rem; color: var(--primary);
+      background: var(--primary-light); border-top: 2px solid var(--primary); border-bottom: 2px solid var(--primary);
+    }
+    .tot-tbl tr.due td { font-weight: 700; color: #b91c1c; }
+    .tot-tbl tr.return-row td { font-weight: 700; color: #0369a1; background: #f0f9ff; }
+
+    .stamp {
+      display: inline-block; margin-top: 12px; padding: 4px 12px;
+      border: 2px solid; border-radius: 6px; font-weight: 700; transform: rotate(-4deg);
+    }
+    .stamp.paid { color: #15803d; border-color: #15803d; background: #f0fdf4; }
+    .stamp.due { color: #b91c1c; border-color: #b91c1c; background: #fef2f2; }
+
+    .memo-foot {
+      margin-top: auto; padding-top: 14px; border-top: 1px solid #e2e8f0;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+    }
+    .sign-box { min-width: 170px; text-align: center; }
+    .sign-img { max-height: 54px; max-width: 160px; object-fit: contain; display: none; margin: 0 auto 4px; }
+    .sign-line { border-top: 1px solid #475569; padding-top: 5px; font-size: 0.88rem; font-weight: 600; }
+
+    /* Modals */
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+      z-index: 999; padding: 14px; overflow-y: auto;
+    }
+    .modal.open { display: flex; justify-content: center; align-items: flex-start; }
+    .modal-box {
+      background: #fff; width: 100%; max-width: 720px; border-radius: 12px;
+      padding: 18px; margin-top: 20px;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;
+    }
+    .hist-card {
+      border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 9px;
+      padding: 10px; margin-bottom: 9px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff;
+      padding: 9px 16px; border-radius: 8px; font-size: 0.88rem; opacity: 0;
+      transition: 0.25s; pointer-events: none; z-index: 1500;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .page-sheet, .page-sheet.letter-mode { width: 100%; min-height: auto; padding: 16px; }
+      .sum-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .topbar, .panel, .preview-toolbar, .modal, .toast { display: none !important; }
+      .preview-area { background: #fff; padding: 0; overflow: visible; }
+      .workspace { display: block; }
+      .page-sheet, .page-sheet.letter-mode { width: 100%; min-height: auto; box-shadow: none; padding: 0; }
+    }
+  </style>
+  <style id="printSizeStyle">@page { size: A4 portrait; margin: 8mm; }</style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>স্মার্ট ক্যাশ মেমো</h1>
+      <p>টাচ স্বাক্ষর, ফেরত টাকা হিসাব, A4 ও Letter পেজ প্রিন্ট এবং মেমোরি/জিমেইল ব্যাকআপ</p>
+    </div>
+    <div class="actions">
+      <button class="btn-outline" onclick="newMemo()">↻ নতুন মেমো</button>
+      <button class="btn-secondary" onclick="saveMemo()">📁 মেমো সেভ</button>
+      <button class="btn-secondary" onclick="openModal('searchModal')">🔍 লেনদেন খুঁজুন (<span id="countBadge">০</span>)</button>
+      <button class="btn-outline" onclick="openModal('settingModal')">⚙️ সেটিংস ও ব্যাকআপ</button>
+      <button class="btn-primary" onclick="printWithSize('A4')">🖨️ A4 প্রিন্ট</button>
+      <button class="btn-primary" onclick="printWithSize('LETTER')">🖨️ Letter প্রিন্ট</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- Left Form -->
+    <div class="panel">
+      <div class="box">
+        <h3>🎨 থিম ও সিল</h3>
+        <div class="dots">
+          <div class="dot active" style="background:#0f766e" onclick="setTheme(this,'#0f766e','#115e59','#f0fdfa')"></div>
+          <div class="dot" style="background:#1d4ed8" onclick="setTheme(this,'#1d4ed8','#1e40af','#eff6ff')"></div>
+          <div class="dot" style="background:#b91c1c" onclick="setTheme(this,'#b91c1c','#991b1b','#fef2f2')"></div>
+          <div class="dot" style="background:#7e22ce" onclick="setTheme(this,'#7e22ce','#6b21a8','#faf5ff')"></div>
+        </div>
+        <label style="margin-top:8px;"><input type="checkbox" id="showStamp" checked onchange="render()" style="width:auto;margin-right:6px;">পেইড / বকেয়া সিল দেখান</label>
+      </div>
+
+      <div class="box">
+        <h3>🏪 প্রতিষ্ঠানের তথ্য</h3>
+        <div class="fg">
+          <label>লোগো (ঐচ্ছিক)</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="file" id="logoFile" accept="image/*" onchange="loadLogo(event)" style="font-size:0.8rem;">
+            <button type="button" class="btn-danger" onclick="removeLogo()">মুছুন</button>
+          </div>
+        </div>
+        <div class="fg"><label>প্রতিষ্ঠানের নাম</label><input type="text" id="shopName" value="মেসার্স মদিনা ট্রেডার্স" oninput="render()"></div>
+        <div class="fg"><label>স্লোগান / বিবরণ</label><input type="text" id="shopTag" value="সকল প্রকার ইলেকট্রনিক্স ও হার্ডওয়্যার সামগ্রী বিক্রেতা" oninput="render()"></div>
+        <div class="row2">
+          <div class="fg"><label>মোবাইল</label><input type="text" id="shopPhone" value="০১৭১১-০০০০০০" oninput="render()"></div>
+          <div class="fg"><label>ইমেইল</label><input type="text" id="shopEmail" value="shop@gmail.com" oninput="render()"></div>
+        </div>
+        <div class="fg"><label>ঠিকানা</label><input type="text" id="shopAddr" value="নিউ মার্কেট রোড, সদর" oninput="render()"></div>
+        <button type="button" class="btn-secondary" style="width:100%;justify-content:center;" onclick="saveShop()">💾 দোকানের তথ্য সেভ করুন</button>
+      </div>
+
+      <div class="box">
+        <h3>🧾 মেমো ও ক্রেতার তথ্য</h3>
+        <div class="row2">
+          <div class="fg"><label>মেমো নং</label><input type="text" id="memoNo" value="১" oninput="render()"></div>
+          <div class="fg">
+            <label>তারিখ (তারিখ/মাস/বছর)</label>
+            <div class="dmy-inline">
+              <select id="dmyDay" aria-label="তারিখ" onchange="onDmyChange()"></select>
+              <span>/</span>
+              <select id="dmyMonth" aria-label="মাস" onchange="onDmyChange()"></select>
+              <span>/</span>
+              <select id="dmyYear" aria-label="বছর" onchange="onDmyChange()"></select>
+            </div>
+            <input type="date" id="memoDate" style="display:none;" onchange="render()">
+          </div>
+        </div>
+        <div class="row2">
+          <div class="fg"><label>ক্রেতার নাম</label><input type="text" id="custName" placeholder="নাম লিখুন" oninput="checkPrevCustomer();render()"></div>
+          <div class="fg"><label>ক্রেতার মোবাইল</label><input type="text" id="custPhone" placeholder="০১XXXXXXXXX" oninput="checkPrevCustomer();render()"></div>
+        </div>
+        <div id="prevAlert" style="display:none;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:7px 9px;border-radius:7px;font-size:0.84rem;margin-bottom:8px;"></div>
+        <div class="fg"><label>ক্রেতার ঠিকানা</label><input type="text" id="custAddr" placeholder="ঠিকানা (ঐচ্ছিক)" oninput="render()"></div>
+      </div>
+
+      <div class="box">
+        <h3>🛒 পণ্যের তালিকা</h3>
+        <div id="itemsForm"></div>
+        <button type="button" class="btn-secondary" style="width:100%;justify-content:center;" onclick="addItem()">+ নতুন পণ্য যোগ করুন</button>
+      </div>
+
+      <div class="box">
+        <h3>💰 হিসাব ও নোট</h3>
+        <div class="row2">
+          <div class="fg"><label>ডিসকাউন্ট (৳)</label><input type="number" id="discount" value="0" min="0" oninput="render()"></div>
+          <div class="fg"><label>ডেলিভারি চার্জ (৳)</label><input type="number" id="delivery" value="0" min="0" oninput="render()"></div>
+        </div>
+        <div class="fg"><label>ক্রেতা জমা দিয়েছেন (৳)</label><input type="number" id="paid" value="0" min="0" oninput="render()"></div>
+        <div class="fg"><label>নোট / শর্তাবলি</label><textarea id="note" rows="2" oninput="render()">বিক্রিত পণ্য ফেরতযোগ্য নয়। ধন্যবাদ।</textarea></div>
+      </div>
+
+      <div class="box">
+        <h3>✍️ বিক্রেতার স্বাক্ষর (টাচ বা মাউস দিয়ে আঁকুন)</h3>
+        <div class="sig-pad-wrap">
+          <canvas id="sigPad" width="380" height="115"></canvas>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="button" class="btn-danger" onclick="clearSignature()">স্বাক্ষর মুছুন</button>
+          <button type="button" class="btn-secondary" onclick="saveSignatureOnly()">স্বাক্ষর সেভ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Page Preview (A4 / Letter) -->
+    <div class="preview-area" id="previewSection">
+      <div class="preview-toolbar">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <strong style="font-size:0.9rem;">পেজ ভিউ:</strong>
+          <button type="button" id="btnViewA4" class="btn-primary" onclick="setPageSize('A4')">A4 পেজ</button>
+          <button type="button" id="btnViewLetter" class="btn-outline" onclick="setPageSize('LETTER')">Letter পেজ</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn-secondary" onclick="printWithSize(currentPageSize)">🖨️ বর্তমান পেজে প্রিন্ট</button>
+        </div>
+      </div>
+
+      <div class="page-sheet" id="pageSheet">
+        <div>
+          <div class="memo-head">
+            <div class="shop-wrap">
+              <img id="pLogo" class="shop-logo" alt="logo">
+              <div>
+                <div class="shop-title" id="pShopName"></div>
+                <div class="shop-sub" id="pShopTag"></div>
+                <div class="shop-sub" id="pShopAddr"></div>
+                <div class="shop-sub" id="pShopContact"></div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="memo-tag">ক্যাশ মেমো</div>
+              <div style="font-size:0.9rem;">মেমো নং: <strong id="pMemoNo"></strong></div>
+              <div style="font-size:0.9rem;">তারিখ: <strong id="pMemoDate"></strong></div>
+            </div>
+          </div>
+
+          <div class="cust-bar">
+            <div><strong>ক্রেতা:</strong> <span id="pCustName"></span></div>
+            <div><strong>মোবাইল:</strong> <span id="pCustPhone"></span></div>
+            <div><strong>ঠিকানা:</strong> <span id="pCustAddr"></span></div>
+          </div>
+
+          <table class="items-tbl">
+            <thead>
+              <tr>
+                <th class="c" style="width:50px;">ক্রম</th>
+                <th>পণ্যের বিবরণ</th>
+                <th class="c" style="width:80px;">পরিমাণ</th>
+                <th class="r" style="width:105px;">দর (৳)</th>
+                <th class="r" style="width:115px;">মোট (৳)</th>
+              </tr>
+            </thead>
+            <tbody id="pItemsBody"></tbody>
+          </table>
+
+          <div class="sum-grid">
+            <div>
+              <div class="words-box"><strong>কথায়:</strong> <span id="pWords"></span></div>
+              <div id="pStamp"></div>
+            </div>
+            <table class="tot-tbl">
+              <tr><td>সাব-টোটাল</td><td class="r" id="pSub"></td></tr>
+              <tr><td>ডিসকাউন্ট</td><td class="r" id="pDisc"></td></tr>
+              <tr><td>ডেলিভারি চার্জ</td><td class="r" id="pDel"></td></tr>
+              <tr class="grand"><td>সর্বমোট</td><td class="r" id="pGrand"></td></tr>
+              <tr><td>জমা টাকা</td><td class="r" id="pPaid"></td></tr>
+              <tr class="due"><td>বকেয়া</td><td class="r" id="pDue"></td></tr>
+              <tr class="return-row"><td>ফেরত / ব্যাক টাকা</td><td class="r" id="pReturn"></td></tr>
+            </table>
+          </div>
+        </div>
+
+        <div class="memo-foot">
+          <div style="font-size:0.85rem;color:#64748b;max-width:60%;" id="pNote"></div>
+          <div class="sign-box">
+            <img id="pSignImg" class="sign-img" alt="signature">
+            <div class="sign-line">বিক্রেতার স্বাক্ষর</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search Modal -->
+  <div class="modal" id="searchModal" onclick="if(event.target===this)closeModal('searchModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🔍 কাস্টমার ও মেমো লেনদেন খুঁজুন</h3>
+        <button class="btn-outline" onclick="closeModal('searchModal')">✕ বন্ধ</button>
+      </div>
+      <div class="fg">
+        <input type="search" id="searchBox" placeholder="ক্রেতার নাম, মোবাইল নম্বর বা মেমো নম্বর লিখুন..." oninput="renderHistory()">
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Settings & Gmail Backup Modal -->
+  <div class="modal" id="settingModal" onclick="if(event.target===this)closeModal('settingModal')">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>⚙️ মেমোরি, জিমেইল ব্যাকআপ ও সেটিংস</h3>
+        <button class="btn-outline" onclick="closeModal('settingModal')">✕ বন্ধ</button>
+      </div>
+      <div class="box">
+        <h4>📱 ব্রাউজার মেমোরি</h4>
+        <p style="font-size:0.88rem;color:#475569;margin:6px 0;">মেমোরিতে মোট সেভ করা মেমো: <strong id="memCount">০টি</strong></p>
+        <label><input type="checkbox" id="autoSave" checked onchange="saveSettings()" style="width:auto;margin-right:6px;">নতুন মেমো করার সময় আগেরটি অটোমেটিক সেভ করুন</label>
+      </div>
+      <div class="box">
+        <h4>📧 জিমেইল ও ফাইল ব্যাকআপ</h4>
+        <div class="fg">
+          <label>আপনার ব্যাকআপ জিমেইল</label>
+          <input type="text" id="gmailInput" placeholder="yourname@gmail.com" oninput="saveSettings()">
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn-primary" onclick="downloadBackup()">⬇️ ব্যাকআপ ডাউনলোড (.json)</button>
+          <button type="button" class="btn-secondary" onclick="emailBackup()">✉️ জিমেইলে সামারি পাঠান</button>
+          <label class="file-btn">⬆️ ব্যাকআপ রিস্টোর<input type="file" accept=".json" onchange="restoreBackup(event)" style="display:none;"></label>
+        </div>
+      </div>
+      <div class="box" style="background:#fef2f2;border-color:#fecaca;margin-bottom:0;">
+        <button type="button" class="btn-danger" onclick="clearArchive()">🗑️ সব সেভ করা মেমো মুছুন</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const bn = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+    const K_ARCHIVE = 'cm_archive_v3';
+    const K_SHOP = 'cm_shop_v3';
+    const K_SET = 'cm_set_v3';
+
+    let logoUrl = '';
+    let signatureUrl = '';
+    let currentPageSize = 'A4';
+    let activeMemoId = null;
+    let items = [
+      { name: '', qty: 1, price: 0 }
+    ];
+
+    const toBn = n => Math.round(Number(n)||0).toString().replace(/\d/g, d => bn[d]);
+    const pad2Bn = n => toBn(n).padStart(2, '০');
+    const moneyBn = n => '৳ ' + Math.round(Number(n)||0).toLocaleString('en-IN').replace(/\d/g, d => bn[d]);
+
+    function getTodayLocalISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function initDateSelectors() {
+      const daySel = document.getElementById('dmyDay');
+      const monthSel = document.getElementById('dmyMonth');
+      const yearSel = document.getElementById('dmyYear');
+
+      let dOpts = '';
+      for (let d = 1; d <= 31; d++) {
+        const v = String(d).padStart(2, '0');
+        dOpts += `<option value="${v}">${pad2Bn(d)}</option>`;
+      }
+      daySel.innerHTML = dOpts;
+
+      let mOpts = '';
+      for (let m = 1; m <= 12; m++) {
+        const v = String(m).padStart(2, '0');
+        mOpts += `<option value="${v}">${pad2Bn(m)}</option>`;
+      }
+      monthSel.innerHTML = mOpts;
+
+      const curY = new Date().getFullYear();
+      let yOpts = '';
+      for (let y = curY - 5; y <= curY + 5; y++) {
+        yOpts += `<option value="${y}">${toBn(y)}</option>`;
+      }
+      yearSel.innerHTML = yOpts;
+    }
+
+    function setMemoDateISO(iso) {
+      const clean = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso : getTodayLocalISO();
+      const [y, m, d] = clean.split('-');
+      document.getElementById('memoDate').value = clean;
+      document.getElementById('dmyYear').value = y;
+      document.getElementById('dmyMonth').value = m;
+      document.getElementById('dmyDay').value = d;
+    }
+
+    function onDmyChange() {
+      const y = Number(document.getElementById('dmyYear').value);
+      const m = Number(document.getElementById('dmyMonth').value);
+      let d = Number(document.getElementById('dmyDay').value);
+      const maxDays = new Date(y, m, 0).getDate();
+      if (d > maxDays) {
+        d = maxDays;
+        document.getElementById('dmyDay').value = String(d).padStart(2, '0');
+      }
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      document.getElementById('memoDate').value = iso;
+      render();
+    }
+
+    function setTodayDate() {
+      setMemoDateISO(getTodayLocalISO());
+    }
+
+    function parseAnyNumber(val) {
+      if (val === undefined || val === null) return NaN;
+      const eng = String(val)
+        .replace(/[০-৯]/g, d => bn.indexOf(d))
+        .replace(/[^\d]/g, '');
+      if (!eng) return NaN;
+      const num = parseInt(eng, 10);
+      return isNaN(num) ? NaN : num;
+    }
+
+    function getNextMemoNumber(currentVal) {
+      let maxNum = 0;
+      const curNum = parseAnyNumber(currentVal);
+      if (!isNaN(curNum) && curNum > maxNum) {
+        maxNum = curNum;
+      }
+      const list = getArchive();
+      for (const m of list) {
+        const n = parseAnyNumber(m.memoNo);
+        if (!isNaN(n) && n > maxNum) {
+          maxNum = n;
+        }
+      }
+      return toBn(maxNum + 1);
+    }
+
+    function hasMemoDetails() {
+      const hasItem = items.some(x => (x.name && x.name.trim() !== '') || (Number(x.price) > 0));
+      const hasCust = Boolean(
+        document.getElementById('custName').value.trim() ||
+        document.getElementById('custPhone').value.trim() ||
+        document.getElementById('custAddr').value.trim()
+      );
+      const hasMoney = (Number(document.getElementById('paid').value) > 0) ||
+        (Number(document.getElementById('discount').value) > 0) ||
+        (Number(document.getElementById('delivery').value) > 0);
+      return hasItem || hasCust || hasMoney;
+    }
+
+    function numToWords(num) {
+      num = Math.floor(Math.abs(Number(num)||0));
+      if (!num) return 'শূন্য টাকা মাত্র।';
+      const u = ['','এক','দুই','তিন','চার','পাঁচ','ছয়','সাত','আট','নয়'];
+      const t = ['','দশ','বিশ','ত্রিশ','চল্লিশ','পঞ্চাশ','ষাট','সত্তর','আশি','নব্বই'];
+      const tn = {11:'এগারো',12:'বারো',13:'তেরো',14:'চৌদ্দ',15:'পনেরো',16:'ষোলো',17:'সতেরো',18:'আঠারো',19:'উনিশ'};
+      const w2 = n => n===0?'':n<10?u[n]:n===10?t[1]:tn[n]?tn[n]:t[Math.floor(n/10)]+(n%10?' '+u[n%10]:'');
+      const w3 = n => { const h=Math.floor(n/100), r=n%100; return (h?u[h]+'শত':'')+(h&&r?' ':'')+w2(r); };
+      let p = [];
+      const cr = Math.floor(num/10000000); num%=10000000;
+      const lk = Math.floor(num/100000); num%=100000;
+      const th = Math.floor(num/1000); num%=1000;
+      if(cr) p.push(w2(cr)+' কোটি');
+      if(lk) p.push(w2(lk)+' লাখ');
+      if(th) p.push(w2(th)+' হাজার');
+      if(num) p.push(w3(num));
+      return p.join(' ') + ' টাকা মাত্র।';
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2300);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+      if (id === 'searchModal') renderHistory();
+      if (id === 'settingModal') updateCounts();
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function setPageSize(size) {
+      currentPageSize = size;
+      const sheet = document.getElementById('pageSheet');
+      const btnA4 = document.getElementById('btnViewA4');
+      const btnLet = document.getElementById('btnViewLetter');
+      const printStyle = document.getElementById('printSizeStyle');
+      if (size === 'LETTER') {
+        sheet.classList.add('letter-mode');
+        btnLet.className = 'btn-primary';
+        btnA4.className = 'btn-outline';
+        printStyle.textContent = '@page { size: letter portrait; margin: 0.35in; }';
+      } else {
+        sheet.classList.remove('letter-mode');
+        btnA4.className = 'btn-primary';
+        btnLet.className = 'btn-outline';
+        printStyle.textContent = '@page { size: A4 portrait; margin: 8mm; }';
+      }
+    }
+
+    function printWithSize(size) {
+      setPageSize(size);
+      setTimeout(() => window.print(), 200);
+    }
+
+    const canvas = document.getElementById('sigPad');
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let drawing = false;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      drawing = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+      signatureUrl = canvas.toDataURL('image/png');
+      render();
+    }
+
+    function endDraw() {
+      if (!drawing) return;
+      drawing = false;
+      signatureUrl = canvas.toDataURL('image/png');
+      render();
+    }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    function clearSignature() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      signatureUrl = '';
+      render();
+      toast('স্বাক্ষর মুছে ফেলা হয়েছে');
+    }
+
+    function saveSignatureOnly() {
+      saveShop();
+      toast('স্বাক্ষর সেভ হয়েছে');
+    }
+
+    function drawSignatureToCanvas(dataUrl) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!dataUrl) return;
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      img.src = dataUrl;
+    }
+
+    function setTheme(el, c, d, l) {
+      document.querySelectorAll('.dot').forEach(x => x.classList.remove('active'));
+      el.classList.add('active');
+      document.documentElement.style.setProperty('--primary', c);
+      document.documentElement.style.setProperty('--primary-dark', d);
+      document.documentElement.style.setProperty('--primary-light', l);
+    }
+
+    function loadLogo(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { logoUrl = ev.target.result; render(); };
+      r.readAsDataURL(f);
+    }
+    function removeLogo() { logoUrl = ''; document.getElementById('logoFile').value = ''; render(); }
+
+    function addItem() { items.push({ name: '', qty: 1, price: 0 }); renderItemsForm(); render(); }
+    function delItem(i) {
+      items.length === 1 ? items = [{ name: '', qty: 1, price: 0 }] : items.splice(i, 1);
+      renderItemsForm(); render();
+    }
+    function editItem(i, k, v) {
+      items[i][k] = k === 'name' ? v : Math.max(0, Number(v)||0);
+      render();
+    }
+
+    function renderItemsForm() {
+      document.getElementById('itemsForm').innerHTML = items.map((it, i) => `
+        <div class="item-card">
+          <div class="item-top"><span>পণ্য #${toBn(i+1)}</span><button type="button" class="btn-danger" onclick="delItem(${i})">মুছুন</button></div>
+          <div class="fg"><input type="text" placeholder="পণ্যের নাম" value="${it.name.replace(/"/g,'&quot;')}" oninput="editItem(${i},'name',this.value)"></div>
+          <div class="row2">
+            <div><label>পরিমাণ</label><input type="number" min="0" value="${it.qty}" oninput="editItem(${i},'qty',this.value)"></div>
+            <div><label>দর (৳)</label><input type="number" min="0" value="${it.price}" oninput="editItem(${i},'price',this.value)"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function calc() {
+      const sub = items.reduce((s, it) => s + (Number(it.qty)||0)*(Number(it.price)||0), 0);
+      const disc = Math.max(0, Number(document.getElementById('discount').value)||0);
+      const del = Math.max(0, Number(document.getElementById('delivery').value)||0);
+      const paid = Math.max(0, Number(document.getElementById('paid').value)||0);
+      const grand = Math.max(0, sub - disc + del);
+      const due = Math.max(0, grand - paid);
+      const returnBack = Math.max(0, paid - grand);
+      return { sub, disc, del, paid, grand, due, returnBack };
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const parts = String(iso).trim().split('-');
+      if (parts.length !== 3) return iso;
+      const [y, m, d] = parts;
+      return `${pad2Bn(parseAnyNumber(d) || d)}/${pad2Bn(parseAnyNumber(m) || m)}/${toBn(parseAnyNumber(y) || y)}`;
+    }
+
+    function render() {
+      const img = document.getElementById('pLogo');
+      if (logoUrl) { img.src = logoUrl; img.style.display = 'block'; } else { img.style.display = 'none'; }
+
+      const sigImg = document.getElementById('pSignImg');
+      if (signatureUrl) { sigImg.src = signatureUrl; sigImg.style.display = 'block'; } else { sigImg.style.display = 'none'; }
+
+      document.getElementById('pShopName').textContent = document.getElementById('shopName').value || 'প্রতিষ্ঠানের নাম';
+      document.getElementById('pShopTag').textContent = document.getElementById('shopTag').value;
+      const addr = document.getElementById('shopAddr').value.trim();
+      document.getElementById('pShopAddr').textContent = addr ? 'ঠিকানা: ' + addr : '';
+      const ph = document.getElementById('shopPhone').value.trim();
+      const em = document.getElementById('shopEmail').value.trim();
+      document.getElementById('pShopContact').textContent = [ph ? 'মোবাইল: '+ph : '', em].filter(Boolean).join(' | ');
+
+      document.getElementById('pMemoNo').textContent = document.getElementById('memoNo').value || '—';
+      document.getElementById('pMemoDate').textContent = fmtDate(document.getElementById('memoDate').value);
+      document.getElementById('pCustName').textContent = document.getElementById('custName').value.trim() || 'সাধারণ ক্রেতা';
+      document.getElementById('pCustPhone').textContent = document.getElementById('custPhone').value.trim() || '—';
+      document.getElementById('pCustAddr').textContent = document.getElementById('custAddr').value.trim() || '—';
+
+      document.getElementById('pItemsBody').innerHTML = items.map((it, i) => `
+        <tr>
+          <td class="c">${toBn(i+1)}</td>
+          <td>${it.name || '—'}</td>
+          <td class="c">${toBn(it.qty)}</td>
+          <td class="r">${moneyBn(it.price)}</td>
+          <td class="r">${moneyBn((Number(it.qty)||0)*(Number(it.price)||0))}</td>
+        </tr>
+      `).join('');
+
+      const t = calc();
+      document.getElementById('pSub').textContent = moneyBn(t.sub);
+      document.getElementById('pDisc').textContent = moneyBn(t.disc);
+      document.getElementById('pDel').textContent = moneyBn(t.del);
+      document.getElementById('pGrand').textContent = moneyBn(t.grand);
+      document.getElementById('pPaid').textContent = moneyBn(t.paid);
+      document.getElementById('pDue').textContent = moneyBn(t.due);
+      document.getElementById('pReturn').textContent = moneyBn(t.returnBack);
+      document.getElementById('pWords').textContent = numToWords(t.grand);
+      document.getElementById('pNote').textContent = document.getElementById('note').value;
+
+      const st = document.getElementById('pStamp');
+      if (document.getElementById('showStamp').checked && t.grand > 0) {
+        st.innerHTML = t.due === 0
+          ? '<div class="stamp paid">পরিশোধিত (PAID)</div>'
+          : '<div class="stamp due">বকেয়া (DUE)</div>';
+      } else {
+        st.innerHTML = '';
+      }
+    }
+
+    const getArchive = () => { try { return JSON.parse(localStorage.getItem(K_ARCHIVE) || '[]'); } catch { return []; } };
+    const setArchive = list => { localStorage.setItem(K_ARCHIVE, JSON.stringify(list)); updateCounts(); };
+
+    function updateCounts() {
+      const c = getArchive().length;
+      document.getElementById('countBadge').textContent = toBn(c);
+      const mc = document.getElementById('memCount');
+      if (mc) mc.textContent = toBn(c) + 'টি';
+    }
+
+    function persistCurrentMemo() {
+      const t = calc();
+      const memoNoVal = document.getElementById('memoNo').value.trim();
+      const recordId = activeMemoId || (Date.now() + Math.floor(Math.random() * 1000));
+      const rec = {
+        id: recordId,
+        memoNo: memoNoVal,
+        memoDate: document.getElementById('memoDate').value || getTodayLocalISO(),
+        custName: document.getElementById('custName').value.trim(),
+        custPhone: document.getElementById('custPhone').value.trim(),
+        custAddr: document.getElementById('custAddr').value.trim(),
+        discount: document.getElementById('discount').value,
+        delivery: document.getElementById('delivery').value,
+        paid: document.getElementById('paid').value,
+        note: document.getElementById('note').value,
+        signatureUrl,
+        items: JSON.parse(JSON.stringify(items)),
+        grand: t.grand,
+        due: t.due,
+        returnBack: t.returnBack
+      };
+      const list = getArchive();
+      const idx = list.findIndex(x => x.id === recordId);
+      if (idx >= 0) {
+        list[idx] = rec;
+      } else {
+        list.unshift(rec);
+      }
+      setArchive(list);
+      return memoNoVal;
+    }
+
+    function resetToNextMemo(savedNo) {
+      const nextNo = getNextMemoNumber(savedNo);
+      activeMemoId = null;
+      document.getElementById('memoNo').value = nextNo;
+      setTodayDate();
+      document.getElementById('custName').value = '';
+      document.getElementById('custPhone').value = '';
+      document.getElementById('custAddr').value = '';
+      document.getElementById('discount').value = '0';
+      document.getElementById('delivery').value = '0';
+      document.getElementById('paid').value = '0';
+      document.getElementById('prevAlert').style.display = 'none';
+      items = [{ name: '', qty: 1, price: 0 }];
+      renderItemsForm();
+      render();
+      return nextNo;
+    }
+
+    function saveMemo() {
+      if (!hasMemoDetails()) {
+        toast('আগে মেমোর তথ্য লিখুন');
+        return;
+      }
+      const savedNo = persistCurrentMemo();
+      const nextNo = resetToNextMemo(savedNo);
+      toast(`মেমো #${savedNo || '—'} সেভ হয়েছে! এখন মেমো #${nextNo} খোলা হয়েছে`);
+    }
+
+    function newMemo() {
+      if (!hasMemoDetails()) {
+        toast('আগে বর্তমান মেমোর তথ্য লিখুন');
+        return;
+      }
+      const baseNo = document.getElementById('memoNo').value.trim();
+      persistCurrentMemo();
+      const nextNo = resetToNextMemo(baseNo);
+      toast(`মেমো #${baseNo || '—'} অটো সেভ হয়েছে! এখন নতুন মেমো #${nextNo}`);
+    }
+
+    function loadMemo(id) {
+      const r = getArchive().find(x => x.id === id);
+      if (!r) return;
+      activeMemoId = r.id;
+      document.getElementById('memoNo').value = r.memoNo || '';
+      setMemoDateISO(r.memoDate || getTodayLocalISO());
+      document.getElementById('custName').value = r.custName || '';
+      document.getElementById('custPhone').value = r.custPhone || '';
+      document.getElementById('custAddr').value = r.custAddr || '';
+      document.getElementById('discount').value = r.discount || 0;
+      document.getElementById('delivery').value = r.delivery || 0;
+      document.getElementById('paid').value = r.paid || 0;
+      if (r.note !== undefined) document.getElementById('note').value = r.note;
+      signatureUrl = r.signatureUrl || '';
+      drawSignatureToCanvas(signatureUrl);
+      items = r.items && r.items.length ? JSON.parse(JSON.stringify(r.items)) : [{ name: '', qty: 1, price: 0 }];
+      renderItemsForm();
+      checkPrevCustomer();
+      render();
+      closeModal('searchModal');
+      toast('মেমো লোড হয়েছে');
+    }
+
+    function delMemo(id) {
+      if (activeMemoId === id) activeMemoId = null;
+      setArchive(getArchive().filter(x => x.id !== id));
+      renderHistory();
+      toast('মেমো মুছে ফেলা হয়েছে');
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('searchBox')?.value || '').trim().toLowerCase();
+      const list = getArchive().filter(m => !q ||
+        (m.custName||'').toLowerCase().includes(q) ||
+        (m.custPhone||'').toLowerCase().includes(q) ||
+        (m.memoNo||'').toLowerCase().includes(q)
+      );
+      const box = document.getElementById('historyList');
+      if (!list.length) { box.innerHTML = '<p style="text-align:center;color:#64748b;padding:16px;">কোনো লেনদেন পাওয়া যায়নি।</p>'; return; }
+      box.innerHTML = list.map(m => `
+        <div class="hist-card">
+          <div>
+            <div><strong>মেমো #${m.memoNo || '—'}</strong> • ${fmtDate(m.memoDate)} • <span style="color:${m.due>0?'#b91c1c':'#15803d'};font-weight:700;">${m.due>0?'বকেয়া: '+moneyBn(m.due):'পরিশোধিত'}</span></div>
+            <div style="font-size:0.88rem;">ক্রেতা: <strong>${m.custName || 'সাধারণ ক্রেতা'}</strong> | মোবাইল: ${m.custPhone || '—'}</div>
+            <div style="font-size:0.86rem;color:#0f766e;font-weight:600;">সর্বমোট: ${moneyBn(m.grand)}${m.returnBack>0 ? ' | ফেরত: '+moneyBn(m.returnBack) : ''}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-secondary" onclick="loadMemo(${m.id})">খুলুন</button>
+            <button type="button" class="btn-danger" onclick="delMemo(${m.id})">মুছুন</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function checkPrevCustomer() {
+      const nm = document.getElementById('custName').value.trim().toLowerCase();
+      const ph = document.getElementById('custPhone').value.trim().toLowerCase();
+      const al = document.getElementById('prevAlert');
+      if (!nm && !ph) { al.style.display = 'none'; return; }
+      const matches = getArchive().filter(m =>
+        (ph && (m.custPhone||'').toLowerCase().includes(ph)) ||
+        (nm.length >= 2 && (m.custName||'').toLowerCase().includes(nm))
+      );
+      if (!matches.length) { al.style.display = 'none'; return; }
+      const dueSum = matches.reduce((s, m) => s + (Number(m.due)||0), 0);
+      al.style.display = 'block';
+      al.innerHTML = `আগের লেনদেন: <strong>${toBn(matches.length)}টি মেমো</strong> | মোট বকেয়া: <strong>${moneyBn(dueSum)}</strong> <button type="button" class="btn-outline" style="padding:2px 7px;font-size:0.78rem;margin-left:5px;" onclick="openModal('searchModal');document.getElementById('searchBox').value='${(ph||nm).replace(/'/g,'')}';renderHistory();">দেখুন</button>`;
+    }
+
+    function saveShop() {
+      localStorage.setItem(K_SHOP, JSON.stringify({
+        shopName: document.getElementById('shopName').value,
+        shopTag: document.getElementById('shopTag').value,
+        shopPhone: document.getElementById('shopPhone').value,
+        shopEmail: document.getElementById('shopEmail').value,
+        shopAddr: document.getElementById('shopAddr').value,
+        note: document.getElementById('note').value,
+        logoUrl,
+        signatureUrl
+      }));
+      toast('দোকানের তথ্য ও স্বাক্ষর সেভ হয়েছে!');
+    }
+
+    function loadShop() {
+      try {
+        const d = JSON.parse(localStorage.getItem(K_SHOP) || 'null');
+        if (!d) return;
+        if (d.shopName) document.getElementById('shopName').value = d.shopName;
+        if (d.shopTag !== undefined) document.getElementById('shopTag').value = d.shopTag;
+        if (d.shopPhone !== undefined) document.getElementById('shopPhone').value = d.shopPhone;
+        if (d.shopEmail !== undefined) document.getElementById('shopEmail').value = d.shopEmail;
+        if (d.shopAddr !== undefined) document.getElementById('shopAddr').value = d.shopAddr;
+        if (d.note !== undefined) document.getElementById('note').value = d.note;
+        if (d.logoUrl) logoUrl = d.logoUrl;
+        if (d.signatureUrl) {
+          signatureUrl = d.signatureUrl;
+          drawSignatureToCanvas(signatureUrl);
+        }
+      } catch {}
+    }
+
+    function saveSettings() {
+      localStorage.setItem(K_SET, JSON.stringify({
+        autoSave: document.getElementById('autoSave').checked,
+        gmail: document.getElementById('gmailInput').value.trim()
+      }));
+    }
+    function loadSettings() {
+      try {
+        const s = JSON.parse(localStorage.getItem(K_SET) || '{}');
+        if (s.autoSave !== undefined) document.getElementById('autoSave').checked = s.autoSave;
+        if (s.gmail) document.getElementById('gmailInput').value = s.gmail;
+      } catch {}
+    }
+
+    function downloadBackup() {
+      const blob = new Blob([JSON.stringify({
+        shop: JSON.parse(localStorage.getItem(K_SHOP) || 'null'),
+        memos: getArchive()
+      }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cash-memo-backup.json';
+      a.click();
+      toast('ব্যাকআপ ফাইল ডাউনলোড হয়েছে');
+    }
+
+    function restoreBackup(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const d = JSON.parse(ev.target.result);
+          if (Array.isArray(d.memos)) {
+            setArchive(d.memos);
+            document.getElementById('memoNo').value = getNextMemoNumber('');
+          }
+          if (d.shop) {
+            localStorage.setItem(K_SHOP, JSON.stringify(d.shop));
+            loadShop();
+          }
+          setTodayDate();
+          render();
+          toast('ব্যাকআপ রিস্টোর সফল!');
+        } catch { toast('ফাইলটি সঠিক নয়'); }
+      };
+      r.readAsText(f);
+    }
+
+    function emailBackup() {
+      const mail = document.getElementById('gmailInput').value.trim();
+      const list = getArchive();
+      const total = list.reduce((s, m) => s + (Number(m.grand)||0), 0);
+      const due = list.reduce((s, m) => s + (Number(m.due)||0), 0);
+      const sub = encodeURIComponent('ক্যাশ মেমো ব্যাকআপ সামারি');
+      const body = encodeURIComponent(`মোট মেমো: ${list.length}টি\nমোট বিক্রয়: ${total} টাকা\nমোট বকেয়া: ${due} টাকা`);
+      window.location.href = `mailto:${encodeURIComponent(mail)}?subject=${sub}&body=${body}`;
+    }
+
+    function clearArchive() {
+      activeMemoId = null;
+      setArchive([]);
+      document.getElementById('memoNo').value = getNextMemoNumber('');
+      setTodayDate();
+      renderHistory();
+      render();
+      toast('সব মেমো মুছে ফেলা হয়েছে');
+    }
+
+    initDateSelectors();
+    setTodayDate();
+    loadShop();
+    loadSettings();
+    updateCounts();
+    document.getElementById('memoNo').value = getNextMemoNumber('');
+    renderItemsForm();
+    render();
+  </script>
+</body>
+</html>
