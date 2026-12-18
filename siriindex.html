@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Voice Assistant</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at center, #111827 0%, #030712 100%);
+      color: #f9fafb;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 30px 20px;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .header h1 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #e5e7eb;
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 0.95rem;
+      color: #9ca3af;
+      min-height: 22px;
+    }
+
+    /* Siri-এর মতো গ্লোয়িং অরব */
+    .orb-container {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 220px;
+      width: 220px;
+      cursor: pointer;
+    }
+
+    .orb {
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6, #ec4899);
+      box-shadow: 0 0 40px rgba(139, 92, 246, 0.5),
+                  inset 0 0 25px rgba(255, 255, 255, 0.4);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2.2rem;
+    }
+
+    .orb-container.listening .orb {
+      animation: pulse 1.2s infinite ease-in-out;
+      box-shadow: 0 0 70px rgba(59, 130, 246, 0.9),
+                  0 0 110px rgba(236, 72, 153, 0.7);
+    }
+
+    .orb-container.speaking .orb {
+      animation: speak 0.6s infinite alternate ease-in-out;
+      box-shadow: 0 0 60px rgba(16, 185, 129, 0.8),
+                  0 0 100px rgba(59, 130, 246, 0.6);
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.18); }
+    }
+
+    @keyframes speak {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.12); }
+    }
+
+    .transcript-box {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      min-height: 95px;
+      backdrop-filter: blur(10px);
+    }
+
+    .user-text {
+      font-size: 0.95rem;
+      color: #93c5fd;
+      margin-bottom: 8px;
+    }
+
+    .ai-text {
+      font-size: 1rem;
+      color: #f3f4f6;
+      line-height: 1.4;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    button.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>My AI Assistant</h1>
+    <div class="status" id="status">কথা বলতে নিচের গোল আইকনে ট্যাপ করুন</div>
+  </div>
+
+  <div class="orb-container" id="orbContainer" onclick="toggleListen()">
+    <div class="orb">🎤</div>
+  </div>
+
+  <div style="width: 100%; max-width: 420px;">
+    <div class="transcript-box">
+      <div class="user-text" id="userText">আপনার কথা এখানে দেখাবে...</div>
+      <div class="ai-text" id="aiText">আমি শুনতে প্রস্তুত।</div>
+    </div>
+    <div class="controls" style="justify-content: center;">
+      <button id="langBn" class="active" onclick="setLang('bn-BD')">বাংলা</button>
+      <button id="langEn" onclick="setLang('en-US')">English</button>
+    </div>
+  </div>
+
+  <script>
+    // ১. আপনার কন্টাক্ট লিস্ট (এখানে আপনার প্রয়োজনমতো নাম ও নম্বর যোগ করুন)
+    const contacts = {
+      "বাবা": "01700000001",
+      "মা": "01700000002",
+      "baba": "01700000001",
+      "ma": "01700000002",
+      "আম্মু": "01700000002",
+      "আব্বু": "01700000001"
+      // নতুন কন্টাক্ট যোগ করতে: "নাম": "নম্বর",
+    };
+
+    let currentLang = 'bn-BD';
+    let isListening = false;
+
+    const statusEl = document.getElementById('status');
+    const userTextEl = document.getElementById('userText');
+    const aiTextEl = document.getElementById('aiText');
+    const orbContainer = document.getElementById('orbContainer');
+
+    // Speech Recognition সেটআপ
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      statusEl.innerText = "আপনার ব্রাউজার ভয়েস রিকগনিশন সাপোর্ট করে না। Chrome ব্যবহার করুন।";
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = currentLang;
+
+    function setLang(lang) {
+      currentLang = lang;
+      recognition.lang = lang;
+      document.getElementById('langBn').classList.toggle('active', lang === 'bn-BD');
+      document.getElementById('langEn').classList.toggle('active', lang === 'en-US');
+      statusEl.innerText = lang === 'bn-BD' ? "ভাষা: বাংলা সিলেক্ট করা হয়েছে" : "Language set to English";
+    }
+
+    function toggleListen() {
+      if (isListening) {
+        recognition.stop();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      recognition.lang = currentLang;
+      recognition.start();
+    }
+
+    recognition.onstart = () => {
+      isListening = true;
+      orbContainer.classList.add('listening');
+      orbContainer.classList.remove('speaking');
+      statusEl.innerText = currentLang === 'bn-BD' ? "শুনছি..." : "Listening...";
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      orbContainer.classList.remove('listening');
+      if (!orbContainer.classList.contains('speaking')) {
+        statusEl.innerText = currentLang === 'bn-BD' ? "কথা বলতে আবার ট্যাপ করুন" : "Tap to speak again";
+      }
+    };
+
+    recognition.onerror = (event) => {
+      isListening = false;
+      orbContainer.classList.remove('listening');
+      statusEl.innerText = "মাইক্রোফোন এরর: " + event.error;
+    };
+
+    recognition.onresult = (event) => {
+      const command = event.results[0][0].transcript.trim().toLowerCase();
+      userTextEl.innerText = "আপনি: " + command;
+      processCommand(command);
+    };
+
+    // ২. কথা বোঝা ও উত্তর/কল দেওয়া
+    function processCommand(command) {
+      // কল করার কমান্ড চেক
+      const callKeywords = ["কল দাও", "কল করো", "ফোন দাও", "ফোন করো", "call"];
+      const isCallRequest = callKeywords.some(keyword => command.includes(keyword));
+
+      if (isCallRequest) {
+        for (const [name, number] of Object.entries(contacts)) {
+          if (command.includes(name.toLowerCase())) {
+            const msg = `${name}-কে কল দেওয়া হচ্ছে।`;
+            speak(msg);
+            setTimeout(() => {
+              window.location.href = `tel:${number}`;
+            }, 1200);
+            return;
+          }
+        }
+        speak("দুঃখিত, এই নামটি আপনার কন্টাক্ট লিস্টে খুঁজে পাইনি।");
+        return;
+      }
+
+      // সাধারণ কথা ও কমান্ড
+      if (command.includes("কেমন আছো") || command.includes("how are you")) {
+        speak("আমি ভালো আছি! আপনি কেমন আছেন?");
+      } else if (command.includes("সময়") || command.includes("কটা বাজে") || command.includes("time")) {
+        const now = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+        speak(`এখন সময় ${now}`);
+      } else if (command.includes("তারিখ") || command.includes("date")) {
+        const today = new Date().toLocaleDateString('bn-BD', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        speak(`আজকের তারিখ ${today}`);
+      } else if (command.includes("হ্যালো") || command.includes("হাই") || command.includes("hello")) {
+        speak("হ্যালো! আমি আপনার অ্যাসিস্ট্যান্ট। আপনাকে কীভাবে সাহায্য করতে পারি?");
+      } else {
+        speak("আপনি বলেছেন: " + command + "। আরও স্মার্ট উত্তর পেতে এখানে Gemini API যুক্ত করতে পারেন।");
+      }
+    }
+
+    // ৩. ফোনের ভয়েসে কথা বলা (Text-to-Speech)
+    function speak(text) {
+      aiTextEl.innerText = text;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = currentLang;
+      utterance.rate = 1.0;
+
+      utterance.onstart = () => {
+        orbContainer.classList.add('speaking');
+        statusEl.innerText = "বলছে...";
+      };
+
+      utterance.onend = () => {
+        orbContainer.classList.remove('speaking');
+        statusEl.innerText = "কথা বলতে আবার ট্যাপ করুন";
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+  </script>
+</body>
+</html>
